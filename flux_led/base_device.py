@@ -462,6 +462,13 @@ class LEDENETDevice:
         ):
             return {COLOR_MODE_RGBW}
         if not is_known_model(self.model_num):
+            if self.protocol == PROTOCOL_LEDENET_EXTENDED_CUSTOM:
+                # On the extended protocol the mode byte carries the id of the
+                # running scene, not a color-mode code, so BASE_MODE_MAP would
+                # read an effect number as a color mode and the reported modes
+                # would flip every time an effect starts. Color is always driven
+                # as HSV RGB here.
+                return {COLOR_MODE_RGB}
             # Default mode is RGB
             return BASE_MODE_MAP.get(self.raw_state.mode & 0x0F, {DEFAULT_MODE})
         model_data = self.model_data

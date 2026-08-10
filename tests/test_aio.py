@@ -4282,6 +4282,35 @@ async def test_setup_unknown_model_that_only_speaks_extended_state(mock_aio_prot
 
 
 @pytest.mark.asyncio
+async def test_unknown_extended_model_color_modes_stable_under_effects(
+    mock_aio_protocol,
+):
+    """An unknown extended model must not change color_modes when a scene runs.
+
+    The mode byte holds the running scene id, so BASE_MODE_MAP would decode a
+    scene number as a color mode: scene 0x15 read as RGBWW turned an RGB strip
+    into a color-temperature light, and a consumer that latches
+    supported_color_modes at setup then rejects every later rgb_color call.
+    """
+    light = AIOWifiLedBulb("192.168.1.166", timeout=0.01)
+
+    def _updated_callback(*args, **kwargs):
+        pass
+
+    task = asyncio.create_task(light.async_setup(_updated_callback))
+    await mock_aio_protocol()
+    # Same device as above, but with scene 0x15 (Rainbow Bridge) running.
+    light._aio_protocol.data_received(
+        b"\xea\x81\x01\x00\x77\x09\x23\x25\x15\x3c\xf0\xb4\x64\x64"
+        b"\x00\x00\x01\x00\x64\x00\x00\x00\x80\x03\x00\x00\x00"
+    )
+    await task
+
+    assert light.effect == "Rainbow Bridge"
+    assert light.color_modes == {COLOR_MODE_RGB}
+
+
+@pytest.mark.asyncio
 async def test_setup_0x35_with_version_num_10(
     mock_aio_protocol, caplog: pytest.LogCaptureFixture
 ):
