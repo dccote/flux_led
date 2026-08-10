@@ -233,6 +233,17 @@ EXTENDED_CUSTOM_EFFECT_NAME_ID = {
     v: k for k, v in EXTENDED_CUSTOM_EFFECT_ID_NAME.items()
 }
 
+# Palette used when an extended custom effect is picked through the generic
+# set_effect(name, speed) path, which carries no color list of its own.
+DEFAULT_EXTENDED_CUSTOM_EFFECT_COLORS = [
+    (255, 0, 0),
+    (255, 127, 0),
+    (255, 255, 0),
+    (0, 255, 0),
+    (0, 0, 255),
+    (139, 0, 255),
+]
+
 ORIGINAL_ADDRESSABLE_EFFECT_ID_NAME = {
     1: "Circulate all modes",
     2: "7 colors change gradually",

@@ -34,6 +34,7 @@ from flux_led.const import (
     ScribbleLED,
     WhiteChannelType,
 )
+from flux_led.pattern import DEFAULT_EXTENDED_CUSTOM_EFFECT_COLORS
 from flux_led.protocol import (
     LEDENET_EXTENDED_STATE_RESPONSE_LEN,
     PROTOCOL_LEDENET_8BYTE_AUTO_ON,
@@ -5041,6 +5042,32 @@ async def test_async_set_extended_custom_effect_accepts_enums(mock_aio_protocol)
 
 
 @pytest.mark.asyncio
+async def test_async_set_effect_routes_extended_names(mock_aio_protocol):
+    """set_effect with an extended pattern name must emit E1 21, not the 0x61 preset.
+
+    Home Assistant only ever calls set_effect(name, speed); these devices ignore
+    the classic preset command, so an unrouted name would be a silent no-op.
+    """
+    light, _t = await _setup_scribble_light(mock_aio_protocol)
+
+    sent = []
+    with patch.object(light, "_async_send_msg", side_effect=lambda m: sent.append(m)):
+        await light.async_set_effect("Wave", 50)
+    assert len(sent) == 1
+    assert sent[0][0] == 0xB0 and sent[0][1] == 0xB1
+
+    expected = light._generate_extended_custom_effect(
+        ExtendedCustomEffectPattern.WAVE.value,
+        DEFAULT_EXTENDED_CUSTOM_EFFECT_COLORS,
+        50,
+        50,
+        0x01,
+        0x00,
+    )
+    assert _inner_of(sent[0]) == _inner_of(expected)
+
+
+@pytest.mark.asyncio
 async def test_generate_extended_custom_effect_rejects_wrong_enum(mock_aio_protocol):
     """A mismatched enum type must not be silently unwrapped into an int.
 
@@ -6244,8 +6271,10 @@ async def test_0xB6_extended_effect_reporting_and_discovery(mock_aio_protocol):
     # Discoverable via the dedicated list (Title Case, same source as `effect`).
     assert "Wave" in light.extended_custom_effect_pattern_list
     assert "Static Fill" in light.extended_custom_effect_pattern_list
-    # Deferred: extended names are not (yet) advertised in the generic effect_list.
-    assert "Wave" not in light.effect_list
+    # Extended names ARE the generic effect_list for these devices: the classic
+    # 0x61 preset command they would otherwise advertise is ignored by the hardware.
+    assert "Wave" in light.effect_list
+    assert "Static Fill" in light.effect_list
 
 
 @pytest.mark.asyncio

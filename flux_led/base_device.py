@@ -641,14 +641,12 @@ class LEDENETDevice:
         """Return the list of available effects."""
         effects: Iterable[str] = []
         protocol = self.protocol
-        # TODO: 0xB6 extended custom effects are reported by `effect` and are
-        # settable via the dedicated setExtendedCustomEffect API, but are not yet
-        # wired into the generic effect_list/set_effect path -- they require a
-        # color list, which set_effect(name, speed) cannot supply. Until a
-        # follow-up PR integrates them (set_effect -> setExtendedCustomEffect), a
-        # running extended scene may report an `effect` name not present here;
-        # discovery is available via `extended_custom_effect_pattern_list`.
-        if protocol in OLD_EFFECTS_PROTOCOLS:
+        if self.supports_extended_custom_effects:
+            # These devices ignore the classic 0x61 preset command entirely, so
+            # the generic list would be cosmetic. set_effect routes these names
+            # to setExtendedCustomEffect with a default palette.
+            effects = EXTENDED_CUSTOM_EFFECT_ID_NAME.values()
+        elif protocol in OLD_EFFECTS_PROTOCOLS:
             effects = ORIGINAL_ADDRESSABLE_EFFECT_ID_NAME.values()
         elif protocol in NEW_EFFECTS_PROTOCOLS:
             effects = ADDRESSABLE_EFFECT_ID_NAME.values()

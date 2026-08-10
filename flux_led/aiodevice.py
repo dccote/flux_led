@@ -41,6 +41,10 @@ from .const import (
     ScribbleEffect,
     ScribbleLED,
 )
+from .pattern import (
+    DEFAULT_EXTENDED_CUSTOM_EFFECT_COLORS,
+    EXTENDED_CUSTOM_EFFECT_NAME_ID,
+)
 from .protocol import (
     POWER_RESTORE_BYTES_TO_POWER_RESTORE,
     REMOTE_CONFIG_BYTES_TO_REMOTE_CONFIG,
@@ -525,6 +529,15 @@ class AIOWifiLedBulb(LEDENETDevice):
         brightness = min(100, max(0, brightness))
         if effect == EFFECT_MUSIC:
             await self.async_set_music_mode(brightness=brightness)
+            return
+        pattern_id = EXTENDED_CUSTOM_EFFECT_NAME_ID.get(effect)
+        if pattern_id is not None and self.supports_extended_custom_effects:
+            # set_effect(name, speed) has no way to carry a palette, so use a
+            # rainbow: every pattern renders sensibly with it, and a caller who
+            # wants specific colors has async_set_extended_custom_effect.
+            await self.async_set_extended_custom_effect(
+                pattern_id, DEFAULT_EXTENDED_CUSTOM_EFFECT_COLORS, speed
+            )
             return
         await self.async_set_preset_pattern(
             self._effect_to_pattern(effect), speed, brightness
