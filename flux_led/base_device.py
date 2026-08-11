@@ -700,6 +700,14 @@ class LEDENETDevice:
         protocol = self.protocol
         # Devices with extended custom effects use different pattern names
         if self.supports_extended_custom_effects and pattern_code == 0x25:
+            assert self._protocol is not None
+            if mode == 0x66 and not getattr(
+                self._protocol, "uniform_segment_color_fill", True
+            ):
+                # These devices set a plain color with the STATIC_FILL pattern,
+                # so the scene they report back is how a color-set looks from
+                # the outside, not an effect the user picked.
+                return None
             # Preset 0x25 always means a scene is active, so an unmapped mode is
             # still a real effect -- return a distinguishable placeholder rather
             # than None (which would be indistinguishable from "no effect").
@@ -1314,6 +1322,14 @@ class LEDENETDevice:
         if cls is None:
             raise ValueError(f"Invalid protocol: {protocol}")
         self._protocol = cls()  # type: ignore
+        if isinstance(self._protocol, ProtocolLEDENETExtendedCustom) and not is_known_model(
+            self._model_num
+        ):
+            # The uniform E1 22 fill is written against the 0xB6's 20-segment
+            # layout. On an extended device with a different segment layout it
+            # lands patchy (some segments colored, some white, some dark), so
+            # unknown models keep the parent's global E0 01 HSV command.
+            self._protocol.uniform_segment_color_fill = False
 
     def _set_protocol_from_msg(
         self,

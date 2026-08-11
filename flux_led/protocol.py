@@ -1622,6 +1622,10 @@ class ProtocolLEDENETExtendedCustom(ProtocolLEDENET25Byte):
     follow-up changes.
     """
 
+    #: Drive a solid color with the uniform 20-segment 0xE1 0x22 fill. Cleared
+    #: for models missing from models_db, whose segment layout is unknown.
+    uniform_segment_color_fill = True
+
     @property
     def name(self) -> str:
         """The name of the protocol."""
@@ -1738,7 +1742,18 @@ class ProtocolLEDENETExtendedCustom(ProtocolLEDENET25Byte):
         The device is single-white RGB and the app sends EITHER a color OR a
         white, never both. Warm and cool white are combined into a single
         white level.
+
+        The 20-segment layout is the 0xB6's. When `uniform_segment_color_fill`
+        is cleared (models missing from models_db, whose layout is unknown),
+        paint with the 0xE1 0x21 STATIC_FILL pattern instead: on a device with
+        a different segment count this fill renders patchy, some segments
+        colored and others white or dark, and it leaves the strip in a
+        per-segment state that later global commands no longer fully repaint.
         """
+        if not self.uniform_segment_color_fill:
+            return self._construct_static_fill_levels(
+                red, green, blue, warm_white, cool_white
+            )
         # The device has a single white LED. The caller (_generate_levels_change)
         # mirrors a single white value into BOTH warm and cool for non-CCT
         # devices, so take the max (not the sum) to avoid double-counting it.
@@ -1759,6 +1774,49 @@ class ProtocolLEDENETExtendedCustom(ProtocolLEDENET25Byte):
         for _ in range(20):
             inner.extend(segment)
 
+        return [
+            self.construct_wrapped_message(
+                inner, inner_pre_constructed=True, version=0x02
+            )
+        ]
+
+    def _construct_static_fill_levels(
+        self,
+        red: int | None,
+        green: int | None,
+        blue: int | None,
+        warm_white: int | None,
+        cool_white: int | None,
+    ) -> list[bytearray]:
+        """Paint a solid color with the 0xE1 0x21 STATIC_FILL pattern (0x66).
+
+        Segment-count agnostic: the device fills its whole strip itself, so this
+        works on extended hardware whose layout is not in models_db. The state
+        readback carries the color back correctly (hue/2, saturation, value),
+        unlike the segment fill, which reports zeros.
+        """
+        w = min((warm_white or 0) + (cool_white or 0), 255)
+        inner = bytearray(
+            [
+                0xE1,
+                0x21,
+                0x00,  # Command type
+                0x64,  # Constant (100)
+                0x66,  # Pattern id: STATIC_FILL
+                0x00,  # Option
+                0x01,  # Direction (L->R)
+                0x32,  # Density (50)
+                0x32,  # Speed (50)
+                0x00,
+                0x00,
+                0x00,
+                0x00,
+                0x00,
+                0x00,  # Reserved (6 bytes)
+                0x01,  # Color count
+            ]
+        )
+        inner.extend(self._rgb_to_hsv_bytes_rgbw(red or 0, green or 0, blue or 0, w))
         return [
             self.construct_wrapped_message(
                 inner, inner_pre_constructed=True, version=0x02
